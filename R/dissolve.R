@@ -10,7 +10,7 @@
 #'  }
 #' @param snap Snap together vertices within a small distance threshold to fix
 #'   small coordinate misalignment in adjacent polygons. Default \code{TRUE}.
-#' @param field the field to dissolve on
+#' @param field the field(s) to dissolve on
 #' @param sum_fields fields to sum
 #' @param copy_fields fields to copy. The first instance of each field will be
 #'   copied to the aggregated feature.
@@ -61,6 +61,14 @@ ms_dissolve <- function(
   snap = TRUE,
   ...
 ) {
+  if (!is.null(field)) {
+    if (!is.character(field)) {
+      stop("field must be a character vector", call. = FALSE)
+    }
+    if (anyNA(field)) {
+      stop("field cannot contain NA values", call. = FALSE)
+    }
+  }
   UseMethod("ms_dissolve")
 }
 
@@ -203,6 +211,12 @@ ms_dissolve.sfc <- function(
 }
 
 make_dissolve_call <- function(field, sum_fields, copy_fields, weight, snap) {
+  if (is.null(field) || length(field) == 0) {
+    field_string <- NULL
+  } else {
+    field_string <- paste0(field, collapse = ",")
+  }
+
   if (is.null(sum_fields)) {
     sum_fields_string <- NULL
   } else {
@@ -232,7 +246,7 @@ make_dissolve_call <- function(field, sum_fields, copy_fields, weight, snap) {
   call <- list(
     snap,
     "-dissolve",
-    field,
+    field_string,
     sum_fields_string,
     copy_fields_string,
     weight_string

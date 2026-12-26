@@ -21,7 +21,7 @@ ms_dissolve(
 \item \code{SpatialPolygons}, or \code{SpatialPoints}
 }}
 
-\item{field}{the field to dissolve on}
+\item{field}{the field(s) to dissolve on}
 
 \item{sum_fields}{fields to sum}
 
