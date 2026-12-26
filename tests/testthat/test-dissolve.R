@@ -108,3 +108,118 @@ test_that("weight argument works", {
     sum(sp::coordinates(ms_dissolve(points_spdf)))
   )
 })
+
+test_that("ms_dissolve works with multiple fields", {
+  multi_poly <- sf::st_sf(
+    a = c("x", "x", "x", "y"),
+    b = c(1L, 1L, 2L, 1L),
+    val = c(10, 20, 30, 40),
+    geometry = sf::st_sfc(
+      sf::st_polygon(list(matrix(
+        c(0, 0, 1, 0, 1, 1, 0, 1, 0, 0),
+        ncol = 2,
+        byrow = TRUE
+      ))),
+      sf::st_polygon(list(matrix(
+        c(1, 0, 2, 0, 2, 1, 1, 1, 1, 0),
+        ncol = 2,
+        byrow = TRUE
+      ))),
+      sf::st_polygon(list(matrix(
+        c(2, 0, 3, 0, 3, 1, 2, 1, 2, 0),
+        ncol = 2,
+        byrow = TRUE
+      ))),
+      sf::st_polygon(list(matrix(
+        c(0, 1, 1, 1, 1, 2, 0, 2, 0, 1),
+        ncol = 2,
+        byrow = TRUE
+      )))
+    ),
+    crs = 4326
+  )
+
+  out_sf <- ms_dissolve(multi_poly, field = c("a", "b"), sum_fields = "val")
+  expect_s3_class(out_sf, "sf")
+  expect_equal(nrow(out_sf), 3)
+  expect_equal(
+    out_sf,
+    ms_dissolve(multi_poly, field = "a,b", sum_fields = "val")
+  )
+  expect_equal(out_sf$val[out_sf$a == "x" & out_sf$b == 1L], 30)
+
+  multi_poly_sp <- as(multi_poly, "Spatial")
+  out_sp <- ms_dissolve(multi_poly_sp, field = c("a", "b"), sum_fields = "val")
+  expect_s4_class(out_sp, "SpatialPolygonsDataFrame")
+  expect_equal(nrow(out_sp), 3)
+  expect_equal(out_sp@data$val[out_sp@data$a == "x" & out_sp@data$b == 1L], 30)
+
+  multi_poly_json <- structure(
+    geojsonsf::sf_geojson(multi_poly, simplify = FALSE),
+    class = c("geojson", "json")
+  )
+  out_json <- ms_dissolve(
+    multi_poly_json,
+    field = c("a", "b"),
+    sum_fields = "val"
+  )
+  expect_s3_class(out_json, "geojson")
+  expect_equal(
+    out_json,
+    ms_dissolve(multi_poly_json, field = "a,b", sum_fields = "val")
+  )
+  expect_equal(
+    ms_dissolve(unclass(multi_poly_json), field = c("a", "b")),
+    ms_dissolve(unclass(multi_poly_json), field = "a,b")
+  )
+
+  multi_pts <- sf::st_sf(
+    a = c("x", "x", "x", "y"),
+    b = c(1L, 1L, 2L, 1L),
+    val = c(10, 20, 30, 40),
+    geometry = sf::st_sfc(
+      sf::st_point(c(0, 0)),
+      sf::st_point(c(2, 0)),
+      sf::st_point(c(4, 0)),
+      sf::st_point(c(0, 4))
+    ),
+    crs = 4326
+  )
+  out_pts_sf <- ms_dissolve(multi_pts, field = c("a", "b"), sum_fields = "val")
+  expect_s3_class(out_pts_sf, "sf")
+  expect_equal(nrow(out_pts_sf), 3)
+  expect_equal(
+    as.numeric(
+      sf::st_coordinates(out_pts_sf[out_pts_sf$a == "x" & out_pts_sf$b == 1L, ])
+    ),
+    c(1, 0)
+  )
+
+  out_pts_sp <- ms_dissolve(
+    as(multi_pts, "Spatial"),
+    field = c("a", "b"),
+    sum_fields = "val"
+  )
+  expect_s4_class(out_pts_sp, "SpatialPointsDataFrame")
+  expect_equal(nrow(out_pts_sp), 3)
+
+  expect_equal(nrow(ms_dissolve(multi_poly, field = character(0))), 1)
+  expect_error(
+    ms_dissolve(multi_poly, field = 1),
+    "field must be a character vector"
+  )
+  expect_error(
+    ms_dissolve(multi_poly, field = c("a", NA)),
+    "field cannot contain NA values"
+  )
+  expect_error(
+    ms_dissolve(multi_poly, field = NA_character_),
+    "field cannot contain NA values"
+  )
+
+  skip_if_not(has_sys_mapshaper())
+  expect_equal(
+    ms_dissolve(multi_poly, field = c("a", "b"), sys = TRUE),
+    ms_dissolve(multi_poly, field = "a,b", sys = TRUE)
+  )
+})
